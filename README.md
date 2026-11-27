@@ -2,6 +2,8 @@
 
 A free Claude Code skill that finds local businesses with ugly, outdated websites and rebuilds them as premium, modern websites, then makes a before/after image you can send the owner.
 
+**Using Cursor Agent instead?** See [README-CURSOR.md](README-CURSOR.md).
+
 What it does, step by step:
 
 1. **Finds prospects:** searches for businesses in your niche and city and scores their websites for how outdated they look.

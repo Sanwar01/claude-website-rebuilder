@@ -1,21 +1,45 @@
 ---
 name: website-rebuilder
 description: Find local businesses with ugly, outdated websites and rebuild their main pages as a premium, animated multi-page site using their real content and photos, plus AI hero images where real photos fall short. Produces the site, desktop and mobile screenshots, a scroll recording and a BEFORE/AFTER pitch card for outreach. Use when the user says "find an old/ugly website", "rebuild this site", "run the website rebuilder on <url>", "make a free website for <business>", or wants a sample site to pitch a local business.
-version: 1.0
+version: 1.1
 ---
 
 # Website Rebuilder
 
 The idea: find a business whose website is clearly old, rebuild it so it looks like a top agency made it, and use the before/after as your opener. Never quote a price to a prospect unless the user has confirmed it.
 
-Run Claude Code from the repo folder so it can use `scripts/`. Script setup: `pip install playwright pillow` then `playwright install chromium`.
+## Cursor Agent setup
+
+Run **Cursor Agent** from this repo folder so it can use `scripts/`. Prefer `python3` on macOS.
+
+```bash
+pip3 install -r requirements.txt   # playwright pillow certifi
+playwright install chromium
+# macOS (python.org Python): export SSL certs so HTTPS scripts work
+export SSL_CERT_FILE="$(python3 -c 'import certifi; print(certifi.where())')"
+export REQUESTS_CA_BUNDLE="$SSL_CERT_FILE"
+```
+
+Install this skill for Cursor (pick one):
+
+```bash
+# Personal (all projects)
+mkdir -p ~/.cursor/skills && cp -r skills/website-rebuilder ~/.cursor/skills/
+
+# Or project-local
+mkdir -p .cursor/skills && cp -r skills/website-rebuilder .cursor/skills/
+```
+
+See `README-CURSOR.md` for Digital Pillars workflow notes, missing capabilities, and hard constraints.
+
+**Hard constraints (always):** do not contact businesses; do not deploy preview sites unless the user explicitly asks; invent nothing a customer would rely on; mark unverified testimonials/facts as SAMPLE/CONFIRM.
 
 ## Step 1: Find a prospect (ugly old site)
 
-1. Web search the niche + city in the local language AND English (e.g. `dental clinic <city>`, `roof repair <city>`). Best niches: small trades and clinics that clearly make money (contractors, pest control, aircon, dental, spa, gym, repair shops).
+1. Web search the niche + city in the local language AND English (e.g. `dental clinic <city>`, `roof repair <city>`). In Cursor, use the agent **WebSearch** / **WebFetch** tools (there is no separate Claude Code web_search). Best niches: small trades and clinics that clearly make money (contractors, pest control, aircon, dental, spa, gym, repair shops).
 2. Score the candidate URLs:
    ```
-   python scripts/score_sites.py https://a.com https://b.com ...
+   python3 scripts/score_sites.py https://a.com https://b.com ...
    ```
    Signals: no mobile viewport (+3), table layout (+2), © year before 2022 (+2), no HTTPS (+2), `<font>`/marquee (+2), old jQuery (+1). It also flags free shop builders and whether a contact form exists.
 3. Screenshot the top 2-3 and look at them. The score finds candidates; your eyes pick. A site can score low and still look dated, or score high and be fine.
@@ -25,15 +49,15 @@ Tip: search for the footer text of an old free website template plus a trade wor
 
 ### Step 1b: Is the business alive? (before building anything)
 Building costs time and image credits, so only build for businesses that show they are alive. Old website + busy business = best lead.
-1. `python scripts/alive_check.py <urls>`: domain renewal, SSL date, shop "last updated" banners, social links.
-2. Google Maps: rating, review count, date of the newest review, owner posts, opening hours, "Permanently closed". This is the strongest signal.
+1. `python3 scripts/alive_check.py <urls>`: domain renewal, SSL date, shop "last updated" banners, social links.
+2. Google Maps: rating, review count, date of the newest review, owner posts, opening hours, "Permanently closed". This is the strongest signal. In Cursor, look Maps up via WebSearch/WebFetch (no Maps API is wired in).
 3. Score 0-100%: reviews or owner posts in the last 6 months = 85%+. Site activity only = 55-70%, call first. Nothing recent = skip.
 4. Red flags: several unrelated businesses on one phone number (a lead-gen operator, not a real company), or a newer second website you did not know about.
 
 ## Step 2: Harvest real content
 
 ```
-python scripts/scrape_site.py https://oldsite.com about/ contact/ services/ --download raw
+python3 scripts/scrape_site.py https://oldsite.com about/ contact/ services/ --download raw
 ```
 Collect: business name, phones, email, chat apps and socials, address, years in business, team size, services list (their category pages are gold), credentials, unique claims (24h, free quote, warranty). Use every real fact you find. Invent nothing a customer would rely on.
 
@@ -44,7 +68,7 @@ Photos: make a contact sheet of `raw/` and look at it.
 
 ## Step 3: AI hero images (only where real photos fall short)
 
-Any good image model works (Higgsfield, ChatGPT, etc). Typical set of 3-5: a wide 16:9 hero with clean empty space on the left third for the headline, a trustworthy person 4:5 (owner, dentist, foreman), 1-2 finished-result shots, a team shot.
+Any good image model works (Higgsfield, ChatGPT, Cursor **GenerateImage** when the user asks for images, etc). Typical set of 3-5: a wide 16:9 hero with clean empty space on the left third for the headline, a trustworthy person 4:5 (owner, dentist, foreman), 1-2 finished-result shots, a team shot.
 
 Prompt pattern: `Photorealistic ... [local setting] ... [people matching the local market] ... natural light, [lens], editorial photography. No text, no logos, no watermarks.`
 
@@ -71,7 +95,7 @@ style.css   app.js   img/
 - **Counters:** don't count up to a year (2007). Show it as plain text.
 - **No sparkle / magic-wand icons.** Use plain icons.
 - **No em-dashes or en-dashes** in customer-facing copy.
-- **Escaping trap:** when writing CSS with icon codes like `\f00c` from a shell heredoc or a Python string, the backslash can get eaten and become a control character, which silently breaks every CSS rule after it. Write CSS files directly, and scan before shipping: `python -c "import glob;[print(f) for f in glob.glob('**/*.css',recursive=True) if any(b<32 and b not in (9,10,13) for b in open(f,'rb').read())]"`
+- **Escaping trap:** when writing CSS with icon codes like `\f00c` from a shell heredoc or a Python string, the backslash can get eaten and become a control character, which silently breaks every CSS rule after it. Write CSS files directly, and scan before shipping: `python3 -c "import glob;[print(f) for f in glob.glob('**/*.css',recursive=True) if any(b<32 and b not in (9,10,13) for b in open(f,'rb').read())]"`
 - **Placeholders:** testimonials and ratings you could not verify are samples. Mark each with `<!-- SAMPLE: replace ... -->` so they never go live. Same for unconfirmed facts (`<!-- CONFIRM: ... -->`).
 - Forms show a demo success message only (no backend) until the client buys.
 - Plain, simple copy (6th-grade level). Mirror the business's language.
@@ -79,22 +103,26 @@ style.css   app.js   img/
 ## Step 5: Verify (never skip)
 
 ```
-python -m http.server 4812 --directory <site-folder>
-python scripts/shoot.py http://localhost:4812 index,services,portfolio,contact _shots
+python3 -m http.server 4812 --directory <site-folder>
+python3 scripts/shoot.py http://localhost:4812 index,services,portfolio,contact _shots
 ```
 Every page must show `overflowX=0` at desktop AND mobile, with no console errors (a favicon 404 is fine). Open the PNGs and actually look at them; split tall screenshots into 3 chunks to view. Fix and re-shoot. The script also saves `home-scroll.webm`.
+
+Optional: set `CHROME_PATH` to an existing Chromium/Chrome binary if Playwright's bundled browser is unavailable.
 
 ## Step 6: Outreach asset
 
 Owner-facing pitch card (desktop + phone, old vs new, labels in the owner's language):
 ```
-python scripts/pitch_card.py <old-url> <new-url> "<Business name>" pitch/<site>.jpg --lang th|en --accent "#hex"
+python3 scripts/pitch_card.py <old-url> <new-url> "<Business name>" pitch/<site>.jpg --lang th|en --accent "#hex"
 ```
 Simple side-by-side:
 ```
-python scripts/before_after.py <old-url> http://localhost:4812/ before-after.jpg "#F4821F"
+python3 scripts/before_after.py <old-url> http://localhost:4812/ before-after.jpg "#F4821F"
 ```
-Deploy a preview (Cloudflare Pages, Vercel, Netlify) only when the user says so, because it makes the site public, and add `noindex` so it stays out of search. Only show a business's old site publicly (ads, posts) with their permission. The outreach message and channel are the user's call; a hand-sent message beats an auto-submitted form.
+Deploy a preview (Cloudflare Pages, Vercel, Netlify) only when the user says so, because it makes the site public, and add `noindex` so it stays out of search. Only show a business's old site publicly (ads, posts) with their permission. The outreach message and channel are the user's call; a hand-sent message beats an auto-submitted form. **Do not contact businesses yourself.**
+
+For Digital Pillars pitches, describe the offer as a professionally designed website with no upfront development costs via a monthly managed website subscription — still never invent a price unless the user confirmed one.
 
 ## Output checklist
 - [ ] Site folder with 4 pages, shared css/js, compressed images
